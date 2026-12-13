@@ -147,7 +147,7 @@ class _ScreenUtilInitState extends State<ScreenUtilInit> with WidgetsBindingObse
   void _markNeedsBuildIfAllowed(Element el) {
     final widgetName = el.widget.runtimeType.toString();
     if (_excludedWidgets.contains(widgetName)) return;
-    final allowed = widget is SU ||
+    final allowed = el.widget is SU ||
         _canMarkedToBuild.contains(widgetName) ||
         !(widgetName.startsWith('_') || flutterWidgets.contains(widgetName));
 
