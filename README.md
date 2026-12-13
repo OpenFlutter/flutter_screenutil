@@ -66,13 +66,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 **Note : You must either provide builder, child or both.**
 
 ### Rebuild list
-Starting from version 5.9.0, ScreenUtilInit won't rebuild the whole widget tree, instead it will mark widget needs build only if:
-- Widget is not a flutter widget (widgets are available in [Flutter Docs](https://docs.flutter.dev/reference/widgets))
-- Widget does not start with underscore (`_`)
-- Widget does not declare `SU` mixin
-- `responsiveWidgets` does not contains widget name
+Starting from version 5.9.0, `ScreenUtilInit` marks individual widgets for rebuilding when the screen size changes. A widget qualifies if **any** of these conditions holds:
 
-If you have a widget that uses the library and doesn't meet these options you can either add `SU` mixin or add widget name in responsiveWidgets list.
+- The widget uses the `SU` mixin.
+- Its runtime type name is in `responsiveWidgets`.
+- Its name does not start with an underscore (`_`) and is not in the list of [Flutter widgets](https://docs.flutter.dev/reference/widgets).
+
+For example, a private widget named `_Header` can opt in by using `SU` or by including `'_Header'` in `responsiveWidgets`.
 
 ### Initialize and set the fit size and font size to scale according to the system's "font size" accessibility option 
 
