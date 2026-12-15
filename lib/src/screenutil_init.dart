@@ -297,14 +297,20 @@ abstract class ScreenLayoutConstants {
 
 /// Xác định mode từ kích thước cửa sổ.
 /// [isFoldable]: máy có bản lề (native báo, gọi 1 lần lúc khởi động).
-ScreenLayoutMode resolveLayoutMode(Size size, {required bool isFoldable}) {
+ScreenLayoutMode resolveLayoutMode(Size size, {required bool isFoldable, Size? displaySize}) {
   final shortest = size.shortestSide;
   final isLandscape = size.width > size.height;
   if (shortest < ScreenLayoutConstants.compactShortestSide) {
     // Điện thoại/màn gập ở chế độ ngang (trang market_info xoay ngang): giữ logic cũ.
-    // Chỉ coi là expandedLandscape khi tỉ lệ vượt xa điện thoại (split-screen trên tablet).
+    // Chỉ coi là expandedLandscape khi tỉ lệ vượt xa điện thoại (split-screen trên tablet)
+    // VÀ màn hình thật của máy là màn lớn. Màn ngoài Fold3/4/5 ngang (~882x344, tỉ lệ ~2.56)
+    // có màn thật nhỏ → vẫn là điện thoại ngang.
     if (isLandscape && size.width / size.height > ScreenLayoutConstants.phoneLandscapeMaxAspect) {
-      return ScreenLayoutMode.expandedLandscape;
+      final hasDisplay = displaySize != null && !displaySize.isEmpty;
+      final isLargeDisplay = hasDisplay
+          ? displaySize.shortestSide >= ScreenLayoutConstants.compactShortestSide
+          : !isFoldable;
+      if (isLargeDisplay) return ScreenLayoutMode.expandedLandscape;
     }
     if (isLandscape) return ScreenLayoutMode.phone;
     return isFoldable ? ScreenLayoutMode.foldedCompact : ScreenLayoutMode.phone;
@@ -382,6 +388,7 @@ ScreenLayout resolveScreenLayout(
   bool isFoldable = false,
   bool wideLayout = false,
   bool? isIOS,
+  Size? displaySize,
 }) {
   final onIOS = isIOS ?? Platform.isIOS;
   final isLandscape = size.width > size.height;
@@ -446,7 +453,7 @@ ScreenLayout resolveScreenLayout(
     );
   }
 
-  final mode = resolveLayoutMode(size, isFoldable: isFoldable);
+  final mode = resolveLayoutMode(size, isFoldable: isFoldable, displaySize: displaySize);
   switch (mode) {
     case ScreenLayoutMode.phone:
       // Điện thoại NGANG (các trang ngang chuyên dụng): giữ logic cũ (designSize 812x375, scale theo size thật).
@@ -526,6 +533,7 @@ DeviceSizeApp getSizeApp(BuildContext context) {
     size,
     isFoldable: ScreenUtil.isFoldableDevice,
     wideLayout: ScreenUtil.wideLayoutRequested,
+    displaySize: _displayLogicalSize(context),
   );
   _debugLogLayout(layout);
   return DeviceSizeApp(
@@ -534,6 +542,18 @@ DeviceSizeApp getSizeApp(BuildContext context) {
     scaleOverride: layout.scaleOverride,
     layout: layout,
   );
+}
+
+/// Kích thước MÀN HÌNH thật của máy (dp), không phải cửa sổ app. null nếu không đọc được.
+Size? _displayLogicalSize(BuildContext context) {
+  try {
+    final display = View.maybeOf(context)?.display;
+    if (display == null || display.devicePixelRatio <= 0) return null;
+    final size = display.size / display.devicePixelRatio;
+    return size.isEmpty ? null : size;
+  } catch (_) {
+    return null;
+  }
 }
 
 String? _lastLayoutLog;

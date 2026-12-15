@@ -29,6 +29,20 @@ void main() {
       expect(resolveLayoutMode(const Size(873, 393), isFoldable: false), ScreenLayoutMode.phone);
       expect(resolveLayoutMode(const Size(873, 393), isFoldable: true), ScreenLayoutMode.phone);
     });
+    test('man ngoai Fold3/4/5 xoay ngang (ti le > 2.5) la dien thoai ngang', () {
+      const coverLandscape = Size(882, 344);
+      // Màn thật nhỏ → phone, có/không bản lề.
+      expect(resolveLayoutMode(coverLandscape, isFoldable: false, displaySize: foldCover), ScreenLayoutMode.phone);
+      expect(resolveLayoutMode(coverLandscape, isFoldable: true, displaySize: foldCover), ScreenLayoutMode.phone);
+      // Không đọc được màn thật: dựa vào bản lề.
+      expect(resolveLayoutMode(coverLandscape, isFoldable: true), ScreenLayoutMode.phone);
+    });
+    test('split-screen ngang tren man lon van la expandedLandscape', () {
+      expect(
+        resolveLayoutMode(splitScreen, isFoldable: false, displaySize: const Size(800, 1280)),
+        ScreenLayoutMode.expandedLandscape,
+      );
+    });
   });
 
   group('scale s va bodyW', () {
