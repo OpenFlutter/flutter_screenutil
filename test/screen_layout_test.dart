@@ -25,6 +25,25 @@ void main() {
       expect(resolveLayoutMode(tabletLandscape, isFoldable: false), ScreenLayoutMode.expandedLandscape);
       expect(resolveLayoutMode(splitScreen, isFoldable: false), ScreenLayoutMode.expandedLandscape);
     });
+    test('man ngoai fold ngang 882x344 (ti le > 2.5) la phone, khong phai split-screen', () {
+      expect(
+        resolveLayoutMode(const Size(882, 344), isFoldable: true, displaySize: const Size(344, 882)),
+        ScreenLayoutMode.phone,
+      );
+    });
+    test('split-screen 1280x400 tren man lon la expandedLandscape', () {
+      expect(
+        resolveLayoutMode(splitScreen, isFoldable: false, displaySize: const Size(800, 1280)),
+        ScreenLayoutMode.expandedLandscape,
+      );
+    });
+    test('fold khong biet display: phone', () {
+      expect(resolveLayoutMode(const Size(882, 344), isFoldable: true), ScreenLayoutMode.phone);
+      expect(
+        resolveLayoutMode(const Size(882, 344), isFoldable: true, displaySize: Size.zero),
+        ScreenLayoutMode.phone,
+      );
+    });
     test('dien thoai xoay ngang giu logic cu', () {
       expect(resolveLayoutMode(const Size(873, 393), isFoldable: false), ScreenLayoutMode.phone);
       expect(resolveLayoutMode(const Size(873, 393), isFoldable: true), ScreenLayoutMode.phone);
@@ -60,8 +79,8 @@ void main() {
   });
 
   group('resolveScreenLayout (Android)', () {
-    ScreenLayout android(Size s, {bool fold = false, bool wide = false}) =>
-        resolveScreenLayout(s, isFoldable: fold, wideLayout: wide, isIOS: false);
+    ScreenLayout android(Size s, {bool fold = false, bool wide = false, Size? display}) =>
+        resolveScreenLayout(s, isFoldable: fold, wideLayout: wide, isIOS: false, displaySize: display);
 
     test('phone doc: scale deu theo rate 375x812', () {
       final l = android(phone);
