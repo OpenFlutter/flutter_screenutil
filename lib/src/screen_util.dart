@@ -10,7 +10,7 @@ import 'dart:ui' as ui show FlutterView;
 
 import 'package:flutter/widgets.dart';
 
-import 'screenutil_init.dart' show getSizeApp;
+import '../flutter_screenutil.dart';
 
 typedef FontSizeResolver = double Function(num fontSize, ScreenUtil instance);
 
@@ -50,10 +50,6 @@ class ScreenUtil {
   /// Đăng ký callback chạy khi hệ số scale đổi, chạy trong [configure] TRƯỚC khi rebuild cây.
   /// Lần configure đầu tiên luôn chạy. Nếu đã configure rồi, callback được gọi ngay một lần.
   /// Thứ tự gọi = thứ tự đăng ký.
-  ///
-  /// Listener chạy TRONG `build` của ScreenUtilInit: chỉ được gán giá trị (vd cập nhật cache scale),
-  /// KHÔNG được setState / markNeedsBuild / đổi ValueNotifier. Lỗi trong listener được báo qua
-  /// [FlutterError.reportError] và không chặn các listener còn lại.
   static void addScaleListener(VoidCallback listener) {
     _scaleListeners.add(listener);
     if (_hasConfigured) listener();
@@ -168,17 +164,14 @@ class ScreenUtil {
       else
         designSize = _instance._uiSize;
     } catch (_) {
-      throw Exception(
-          'You must either use ScreenUtil.init or ScreenUtilInit first');
+      throw Exception('You must either use ScreenUtil.init or ScreenUtilInit first');
     }
 
     final MediaQueryData? deviceData = data.nonEmptySizeOrNull();
     final Size deviceSize = deviceData?.size ?? designSize;
 
     final orientation = deviceData?.orientation ??
-        (deviceSize.width > deviceSize.height
-            ? Orientation.landscape
-            : Orientation.portrait);
+        (deviceSize.width > deviceSize.height ? Orientation.landscape : Orientation.portrait);
 
     _instance
       ..fontSizeResolver = fontSizeResolver ?? _instance.fontSizeResolver
@@ -200,11 +193,7 @@ class ScreenUtil {
     _lastScaleKey = key;
     if (changed) {
       for (final l in List<VoidCallback>.of(_scaleListeners)) {
-        try {
-          l();
-        } catch (e, st) {
-          FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'flutter_screenutil'));
-        }
+        l();
       }
     }
   }
@@ -280,9 +269,9 @@ class ScreenUtil {
   double get scaleWidth => !_enableScaleWH() ? 1 : (_scaleOverride ?? screenWidth / _uiSize.width);
 
   /// The ratio of actual height to UI design
-  double get scaleHeight =>
-      !_enableScaleWH() ? 1 : (_scaleOverride ?? (_splitScreenMode ? max(screenHeight, 700) : screenHeight) /
-      _uiSize.height);
+  double get scaleHeight => !_enableScaleWH()
+      ? 1
+      : (_scaleOverride ?? (_splitScreenMode ? max(screenHeight, 700) : screenHeight) / _uiSize.height);
 
   double get scaleText =>
       !_enableScaleText() ? 1 : (_scaleOverride ?? (_minTextAdapt ? min(scaleWidth, scaleHeight) : scaleWidth));
@@ -318,8 +307,7 @@ class ScreenUtil {
   ///- [fontSize] UI设计上字体的大小,单位dp.
   ///Font size adaptation method
   ///- [fontSize] The size of the font on the UI design, in dp.
-  double setSp(num fontSize) =>
-      fontSizeResolver?.call(fontSize, _instance) ?? fontSize * scaleText;
+  double setSp(num fontSize) => fontSizeResolver?.call(fontSize, _instance) ?? fontSize * scaleText;
 
   DeviceType deviceType(BuildContext context) {
     var deviceType = DeviceType.web;
@@ -330,11 +318,9 @@ class ScreenUtil {
     if (kIsWeb) {
       deviceType = DeviceType.web;
     } else {
-      bool isMobile = defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.android;
-      bool isTablet =
-          (orientation == Orientation.portrait && screenWidth >= 600) ||
-              (orientation == Orientation.landscape && screenHeight >= 600);
+      bool isMobile = defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android;
+      bool isTablet = (orientation == Orientation.portrait && screenWidth >= 600) ||
+          (orientation == Orientation.landscape && screenHeight >= 600);
 
       if (isMobile) {
         deviceType = isTablet ? DeviceType.tablet : DeviceType.mobile;
@@ -361,31 +347,23 @@ class ScreenUtil {
     return deviceType;
   }
 
-  SizedBox setVerticalSpacing(num height) =>
-      SizedBox(height: setHeight(height));
+  SizedBox setVerticalSpacing(num height) => SizedBox(height: setHeight(height));
 
-  SizedBox setVerticalSpacingFromWidth(num height) =>
-      SizedBox(height: setWidth(height));
+  SizedBox setVerticalSpacingFromWidth(num height) => SizedBox(height: setWidth(height));
 
   SizedBox setHorizontalSpacing(num width) => SizedBox(width: setWidth(width));
 
-  SizedBox setHorizontalSpacingRadius(num width) =>
-      SizedBox(width: radius(width));
+  SizedBox setHorizontalSpacingRadius(num width) => SizedBox(width: radius(width));
 
-  SizedBox setVerticalSpacingRadius(num height) =>
-      SizedBox(height: radius(height));
+  SizedBox setVerticalSpacingRadius(num height) => SizedBox(height: radius(height));
 
-  SizedBox setHorizontalSpacingDiameter(num width) =>
-      SizedBox(width: diameter(width));
+  SizedBox setHorizontalSpacingDiameter(num width) => SizedBox(width: diameter(width));
 
-  SizedBox setVerticalSpacingDiameter(num height) =>
-      SizedBox(height: diameter(height));
+  SizedBox setVerticalSpacingDiameter(num height) => SizedBox(height: diameter(height));
 
-  SizedBox setHorizontalSpacingDiagonal(num width) =>
-      SizedBox(width: diagonal(width));
+  SizedBox setHorizontalSpacingDiagonal(num width) => SizedBox(width: diagonal(width));
 
-  SizedBox setVerticalSpacingDiagonal(num height) =>
-      SizedBox(height: diagonal(height));
+  SizedBox setVerticalSpacingDiagonal(num height) => SizedBox(height: diagonal(height));
 }
 
 extension on MediaQueryData? {

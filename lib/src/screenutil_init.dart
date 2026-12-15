@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io';
 import 'dart:math' show min;
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kDebugMode;
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'package:flutter/widgets.dart';
 
@@ -178,13 +179,13 @@ class _ScreenUtilInitState extends State<ScreenUtilInit> with WidgetsBindingObse
     el.visitChildren(_updateTree);
   }
 
-  void _revalidate({void Function()? callback}) {
+  void _revalidate({void Function()? callback, bool force = false}) {
     final oldData = _mediaQueryData;
     final newData = _newData();
 
     if (newData == null) return;
 
-    if (oldData == null || _scaleOverride != _pendingScale || widget.rebuildFactor(oldData, newData)) {
+    if (force || oldData == null || _scaleOverride != _pendingScale || widget.rebuildFactor(oldData, newData)) {
       setState(() {
         _mediaQueryData = newData;
         _scaleOverride = _pendingScale;
@@ -257,11 +258,10 @@ class _ScreenUtilInitState extends State<ScreenUtilInit> with WidgetsBindingObse
 
 /// Chế độ bố cục theo kích thước hiện tại (tính lại mỗi lần kích thước đổi).
 enum ScreenLayoutMode {
-  /// Điện thoại thường (dọc/ngang) và máy gập ở chiều ngang hẹp: giữ nguyên logic cũ
-  /// (scaleOverride = null, view = màn thật, designSize theo hướng).
+  /// Điện thoại thường: giữ nguyên logic cũ.
   phone,
 
-  /// Máy có bản lề, cửa sổ DỌC hẹp (shortestSide < 480): đang gập, hoặc chia màn hẹp khi mở.
+  /// Máy có bản lề, đang gập (shortestSide < 480), khóa dọc.
   foldedCompact,
 
   /// shortestSide >= 480 và H >= W.
@@ -291,37 +291,25 @@ abstract class ScreenLayoutConstants {
   static const double wideDesignWidth = 812;
   static const double wideDesignHeight = 667;
 
-  /// Cửa sổ ngang hẹp có tỉ lệ > 2.5 chỉ được coi là split-screen khi MÀN VẬT LÝ lớn
-  /// (xem [resolveLayoutMode]). Không dùng riêng tỉ lệ: màn ngoài Galaxy Z Fold3/4/5 ngang
-  /// (~882x344dp, tỉ lệ 2.56–2.73) vượt ngưỡng này dù là 1 màn điện thoại.
+  /// Điện thoại ngang có tỉ lệ tối đa ~2.4; split-screen ngang trên tablet lớn hơn nhiều.
   static const double phoneLandscapeMaxAspect = 2.5;
 }
 
 /// Xác định mode từ kích thước cửa sổ.
 /// [isFoldable]: máy có bản lề (native báo, gọi 1 lần lúc khởi động).
-/// [displaySize]: kích thước dp của MÀN VẬT LÝ chứa cửa sổ (không phải cửa sổ app). null/rỗng = không biết.
-ScreenLayoutMode resolveLayoutMode(Size size, {required bool isFoldable, Size? displaySize}) {
+ScreenLayoutMode resolveLayoutMode(Size size, {required bool isFoldable}) {
   final shortest = size.shortestSide;
   final isLandscape = size.width > size.height;
   if (shortest < ScreenLayoutConstants.compactShortestSide) {
     // Điện thoại/màn gập ở chế độ ngang (trang market_info xoay ngang): giữ logic cũ.
-    // Chỉ coi là expandedLandscape khi tỉ lệ vượt xa điện thoại VÀ đang ở màn lớn (split-screen trên tablet).
-    if (isLandscape &&
-        size.width / size.height > ScreenLayoutConstants.phoneLandscapeMaxAspect &&
-        _isOnLargeDisplay(displaySize, isFoldable: isFoldable)) {
+    // Chỉ coi là expandedLandscape khi tỉ lệ vượt xa điện thoại (split-screen trên tablet).
+    if (isLandscape && size.width / size.height > ScreenLayoutConstants.phoneLandscapeMaxAspect) {
       return ScreenLayoutMode.expandedLandscape;
     }
     if (isLandscape) return ScreenLayoutMode.phone;
     return isFoldable ? ScreenLayoutMode.foldedCompact : ScreenLayoutMode.phone;
   }
   return isLandscape ? ScreenLayoutMode.expandedLandscape : ScreenLayoutMode.expandedPortrait;
-}
-
-/// Màn vật lý có phải màn lớn (tablet / fold mở) không. Không biết display → máy có bản lề coi là
-/// màn nhỏ (đang gập), máy không bản lề coi là màn lớn (giữ hành vi split-screen trước đây).
-bool _isOnLargeDisplay(Size? displaySize, {required bool isFoldable}) {
-  if (displaySize == null || displaySize.isEmpty) return !isFoldable;
-  return displaySize.shortestSide >= ScreenLayoutConstants.compactShortestSide;
 }
 
 /// Kích thước view tốt nhất theo rate thiết kế 375x812, fit trong [frame]:
@@ -394,12 +382,9 @@ ScreenLayout resolveScreenLayout(
   bool isFoldable = false,
   bool wideLayout = false,
   bool? isIOS,
-  Size? displaySize,
 }) {
-  final onIOS = isIOS ?? defaultTargetPlatform == TargetPlatform.iOS;
+  final onIOS = isIOS ?? Platform.isIOS;
   final isLandscape = size.width > size.height;
-  // Ngưỡng cũ (530 dọc / 600 ngang) chỉ dùng cho textScaler, cố ý KHÁC ngưỡng mode (480):
-  // đổi sẽ đổi cỡ chữ hệ thống trên máy có cạnh ngắn 480–600dp.
   final isMobile = !((!isLandscape && size.width >= 530) || (isLandscape && size.height >= 600));
 
   if (onIOS) {
@@ -461,17 +446,28 @@ ScreenLayout resolveScreenLayout(
     );
   }
 
-  final mode = resolveLayoutMode(size, isFoldable: isFoldable, displaySize: displaySize);
+  final mode = resolveLayoutMode(size, isFoldable: isFoldable);
   switch (mode) {
     case ScreenLayoutMode.phone:
-      // Điện thoại thường (dọc và ngang): giữ đúng logic cũ đang chạy production —
-      // view = màn thật, designSize theo hướng (375x812 dọc / 812x375 ngang), .w/.h scale riêng.
+      // Điện thoại NGANG (các trang ngang chuyên dụng): giữ logic cũ (designSize 812x375, scale theo size thật).
+      if (size.width > size.height) {
+        return ScreenLayout(
+          mode: mode,
+          screenSize: size,
+          frameSize: size,
+          bodySize: size,
+          scaleOverride: null,
+          isMobile: isMobile,
+          isFullBleed: false,
+        );
+      }
+      // Điện thoại DỌC: như 1 màn, ưu tiên chiều cao theo rate 375x812 (scale đều).
       return ScreenLayout(
         mode: mode,
         screenSize: size,
         frameSize: size,
-        bodySize: size,
-        scaleOverride: null,
+        bodySize: resolveRateSize(size),
+        scaleOverride: resolveScale(size),
         isMobile: isMobile,
         isFullBleed: false,
       );
@@ -530,7 +526,6 @@ DeviceSizeApp getSizeApp(BuildContext context) {
     size,
     isFoldable: ScreenUtil.isFoldableDevice,
     wideLayout: ScreenUtil.wideLayoutRequested,
-    displaySize: _displayLogicalSize(context),
   );
   _debugLogLayout(layout);
   return DeviceSizeApp(
@@ -539,19 +534,6 @@ DeviceSizeApp getSizeApp(BuildContext context) {
     scaleOverride: layout.scaleOverride,
     layout: layout,
   );
-}
-
-/// Kích thước dp của màn vật lý chứa view (gập → màn ngoài; split trên tablet → cả màn).
-/// Lỗi / không có display → null (dùng phương án dự phòng theo isFoldable).
-Size? _displayLogicalSize(BuildContext context) {
-  try {
-    final display = View.maybeOf(context)?.display;
-    if (display == null || display.devicePixelRatio <= 0) return null;
-    final size = display.size / display.devicePixelRatio;
-    return size.isEmpty ? null : size;
-  } catch (_) {
-    return null;
-  }
 }
 
 String? _lastLayoutLog;
@@ -567,7 +549,7 @@ void _debugLogLayout(ScreenLayout l) {
       device = 'Điện thoại thường';
       break;
     case ScreenLayoutMode.foldedCompact:
-      device = 'Máy gập - cửa sổ dọc hẹp (gập / chia màn)';
+      device = 'Máy gập - đang GẬP (1 màn)';
       break;
     case ScreenLayoutMode.expandedPortrait:
       device = 'Màn lớn (fold mở / tablet)';
@@ -578,7 +560,7 @@ void _debugLogLayout(ScreenLayout l) {
   }
   final orientation = l.screenSize.width > l.screenSize.height ? 'NGANG' : 'DỌC';
   final msg = '[ScreenLayout] $device | $orientation | mode=${l.mode.name}'
-      ' | platform=${defaultTargetPlatform.name} | foldable=${ScreenUtil.isFoldableDevice}'
+      ' | platform=${Platform.operatingSystem} | foldable=${ScreenUtil.isFoldableDevice}'
       ' | screen=${f(l.screenSize)} | frame=${f(l.frameSize)} | view=${f(l.bodySize)}'
       ' | s=${l.scaleOverride?.toStringAsFixed(3) ?? 'logic cũ'}'
       ' | khung=${l.isFramed} | wide=${l.isFullBleed} | appXoay90=${ScreenUtil.rotatedLayout.value}';
