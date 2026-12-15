@@ -82,16 +82,17 @@ void main() {
     ScreenLayout android(Size s, {bool fold = false, bool wide = false, Size? display}) =>
         resolveScreenLayout(s, isFoldable: fold, wideLayout: wide, isIOS: false, displaySize: display);
 
-    test('phone doc: scale deu theo rate 375x812', () {
+    test('phone doc: giu logic cu (override null, body = size)', () {
       final l = android(phone);
       expect(l.mode, ScreenLayoutMode.phone);
-      expect(l.scaleOverride, closeTo(393 / 375, 1e-9));
-      expect(l.bodySize.width, closeTo(393, 1e-9));
+      expect(l.scaleOverride, isNull);
+      expect(l.bodySize, phone);
       expect(l.isMobile, isTrue);
     });
 
-    test('phone doc thap/rong (Fold8 man ngoai 416x633): uu tien chieu cao, khong tran', () {
-      final l = android(const Size(416, 633));
+    test('may gap doc thap/rong (Fold8 man ngoai 416x633): uu tien chieu cao, khong tran', () {
+      final l = android(const Size(416, 633), fold: true);
+      expect(l.mode, ScreenLayoutMode.foldedCompact);
       final s = 633 / 812;
       expect(l.scaleOverride, closeTo(s, 1e-9));
       expect(l.bodySize.height, closeTo(633, 1e-9));
@@ -182,6 +183,103 @@ void main() {
       expect(android(foldOpenPortrait, fold: true).mode, ScreenLayoutMode.expandedPortrait);
       expect(android(foldCover, fold: true).mode, ScreenLayoutMode.foldedCompact);
       expect(android(foldOpenLandscape, fold: true).mode, ScreenLayoutMode.expandedLandscape);
+    });
+  });
+
+  group('bang thiet bi Android', () {
+    ScreenLayout a(Size s, {bool fold = false, bool wide = false, Size? display}) =>
+        resolveScreenLayout(s, isFoldable: fold, wideLayout: wide, isIOS: false, displaySize: display);
+
+    void expectPhone(ScreenLayout l, Size size) {
+      expect(l.mode, ScreenLayoutMode.phone);
+      expect(l.scaleOverride, isNull);
+      expect(l.bodySize, size);
+      expect(l.isFramed, isFalse);
+    }
+
+    test('Pixel 7 dong/ngang', () {
+      for (final s in const [Size(412, 915), Size(915, 412)]) {
+        expectPhone(a(s, display: s), s);
+      }
+    });
+
+    test('360x640', () {
+      expectPhone(a(const Size(360, 640), display: const Size(360, 640)), const Size(360, 640));
+    });
+
+    test('Fold5 cover doc 344x882: foldedCompact s = 344/375', () {
+      final l = a(const Size(344, 882), fold: true, display: const Size(344, 882));
+      expect(l.mode, ScreenLayoutMode.foldedCompact);
+      expect(l.scaleOverride, closeTo(0.9173, 1e-4));
+    });
+
+    test('Fold5 cover ngang 882x344 (+/- wide): phone, khong khung', () {
+      const size = Size(882, 344);
+      const display = Size(344, 882);
+      expectPhone(a(size, fold: true, display: display), size);
+      expectPhone(a(size, fold: true, wide: true, display: display), size);
+      expect(a(size, fold: true, wide: true, display: display).isFullBleed, isFalse);
+    });
+
+    test('Fold5 cover ngang, display null: phone', () {
+      expectPhone(a(const Size(882, 344), fold: true), const Size(882, 344));
+    });
+
+    test('Fold6 cover 369x906 / 906x369', () {
+      final p = a(const Size(369, 906), fold: true, display: const Size(369, 906));
+      expect(p.mode, ScreenLayoutMode.foldedCompact);
+      expect(p.scaleOverride, closeTo(369 / 375, 1e-9));
+      expectPhone(a(const Size(906, 369), fold: true, display: const Size(369, 906)), const Size(906, 369));
+    });
+
+    test('Fold mo 770x930 / 930x770', () {
+      final p = a(const Size(770, 930), fold: true, display: const Size(770, 930));
+      expect(p.mode, ScreenLayoutMode.expandedPortrait);
+      expect(p.scaleOverride, closeTo(1.1453, 1e-4));
+      final l = a(const Size(930, 770), fold: true, display: const Size(770, 930));
+      expect(l.mode, ScreenLayoutMode.expandedLandscape);
+      expect(l.scaleOverride, closeTo(0.9483, 1e-4));
+    });
+
+    test('tablet 8 inch ngang 1005x600: s = 600/812, body.h = 600', () {
+      final l = a(const Size(1005, 600), display: const Size(600, 1005));
+      expect(l.mode, ScreenLayoutMode.expandedLandscape);
+      expect(l.scaleOverride, closeTo(0.7389, 1e-4));
+      expect(l.bodySize.height, closeTo(600, 1e-9));
+    });
+
+    test('Pixel Tablet 816x584: s = 584/812, body.h = 584', () {
+      final l = a(const Size(816, 584), display: const Size(816, 584));
+      expect(l.mode, ScreenLayoutMode.expandedLandscape);
+      expect(l.scaleOverride, closeTo(0.7192, 1e-4));
+      expect(l.bodySize.height, closeTo(584, 1e-9));
+    });
+
+    test('split 1280x400 tren man 800x1280: s = 400/812', () {
+      final l = a(splitScreen, display: const Size(800, 1280));
+      expect(l.mode, ScreenLayoutMode.expandedLandscape);
+      expect(l.scaleOverride, closeTo(0.4926, 1e-4));
+    });
+
+    test('bat bien: co khung => body nam trong man va trong khung', () {
+      const sizes = [
+        Size(1280, 800),
+        Size(1280, 400),
+        Size(1005, 600),
+        Size(816, 584),
+        Size(930, 770),
+        Size(1180, 820),
+        Size(1024, 500),
+        Size(700, 500),
+      ];
+      for (final size in sizes) {
+        for (final ios in [false, true]) {
+          final l = resolveScreenLayout(size, isIOS: ios, displaySize: const Size(800, 1280));
+          if (!l.isFramed) continue;
+          expect(l.bodySize.height <= l.screenSize.height + 1e-9, isTrue, reason: '$size ios=$ios');
+          expect(l.bodySize.width <= l.frameSize.width + 1e-9, isTrue, reason: '$size ios=$ios');
+        }
+      }
     });
   });
 

@@ -258,10 +258,11 @@ class _ScreenUtilInitState extends State<ScreenUtilInit> with WidgetsBindingObse
 
 /// Chế độ bố cục theo kích thước hiện tại (tính lại mỗi lần kích thước đổi).
 enum ScreenLayoutMode {
-  /// Điện thoại thường: giữ nguyên logic cũ.
+  /// Điện thoại thường (dọc/ngang) và máy gập ở chiều ngang hẹp: giữ nguyên logic cũ
+  /// (scaleOverride = null, view = màn thật, designSize theo hướng).
   phone,
 
-  /// Máy có bản lề, đang gập (shortestSide < 480), khóa dọc.
+  /// Máy có bản lề, cửa sổ DỌC hẹp (shortestSide < 480): đang gập, hoặc chia màn hẹp khi mở.
   foldedCompact,
 
   /// shortestSide >= 480 và H >= W.
@@ -462,25 +463,14 @@ ScreenLayout resolveScreenLayout(
   final mode = resolveLayoutMode(size, isFoldable: isFoldable, displaySize: displaySize);
   switch (mode) {
     case ScreenLayoutMode.phone:
-      // Điện thoại NGANG (các trang ngang chuyên dụng): giữ logic cũ (designSize 812x375, scale theo size thật).
-      if (size.width > size.height) {
-        return ScreenLayout(
-          mode: mode,
-          screenSize: size,
-          frameSize: size,
-          bodySize: size,
-          scaleOverride: null,
-          isMobile: isMobile,
-          isFullBleed: false,
-        );
-      }
-      // Điện thoại DỌC: như 1 màn, ưu tiên chiều cao theo rate 375x812 (scale đều).
+      // Điện thoại thường (dọc và ngang): giữ đúng logic cũ đang chạy production —
+      // view = màn thật, designSize theo hướng (375x812 dọc / 812x375 ngang), .w/.h scale riêng.
       return ScreenLayout(
         mode: mode,
         screenSize: size,
         frameSize: size,
-        bodySize: resolveRateSize(size),
-        scaleOverride: resolveScale(size),
+        bodySize: size,
+        scaleOverride: null,
         isMobile: isMobile,
         isFullBleed: false,
       );
@@ -576,7 +566,7 @@ void _debugLogLayout(ScreenLayout l) {
       device = 'Điện thoại thường';
       break;
     case ScreenLayoutMode.foldedCompact:
-      device = 'Máy gập - đang GẬP (1 màn)';
+      device = 'Máy gập - cửa sổ dọc hẹp (gập / chia màn)';
       break;
     case ScreenLayoutMode.expandedPortrait:
       device = 'Màn lớn (fold mở / tablet)';
