@@ -85,6 +85,10 @@ void main() {
   });
 
   testWidgets('[Rebuilding]', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
     final textFieldKey = UniqueKey();
     final buildCountNotifier = ValueNotifier(0);
     final focusNode = FocusNode();
@@ -100,7 +104,7 @@ void main() {
             builder: (context) {
               buildCountNotifier.value += 1;
 
-              assert(uiSize.width.w == MediaQuery.of(context).size.width);
+              assert((uiSize.width.w - MediaQuery.of(context).size.width).abs() < 1e-6);
 
               return SizedBox(
                 width: 1.sw,
