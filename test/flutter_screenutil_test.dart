@@ -141,4 +141,18 @@ void main() {
     expect(focusNode.hasFocus, true);
     expect(buildCountNotifier.value, 1);
   });
+
+  testWidgets('man ngang thap 1005x600: screenHeight khong vuot chieu cao man', (tester) async {
+    tester.view.physicalSize = const Size(1005, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(ScreenUtilInit(
+      designSize: const Size(375, 812),
+      builder: (context, _) => const MaterialApp(home: SizedBox()),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(ScreenUtil().screenHeight <= 600 + 1e-6, isTrue);
+  });
 }

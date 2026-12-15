@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
-import 'dart:math' show max, min;
+import 'dart:math' show min;
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import 'package:flutter/widgets.dart';
@@ -280,7 +280,6 @@ abstract class ScreenLayoutConstants {
   /// Material: chiều cao compact < 480.) Không dùng 600 vì tablet density cao
   /// (vd Pixel Tablet emulator 2448x1848 @480dpi → 816x584dp) bị nhận nhầm là điện thoại.
   static const double compactShortestSide = 480;
-  static const double minScale = 0.85;
 
   /// Tỉ lệ cao : rộng tối đa của khung khi ngang (4:3).
   static const double maxFrameHeightPerWidth = 3 / 4;
@@ -314,18 +313,16 @@ ScreenLayoutMode resolveLayoutMode(Size size, {required bool isFoldable}) {
 }
 
 /// Kích thước view tốt nhất theo rate thiết kế 375x812, fit trong [frame]:
-/// `s = max(0.85, min(frameW/375, frameH/812))` → `Size(375·s, 812·s)`.
-Size resolveRateSize(Size frame, {bool withFloor = false}) {
-  final s = resolveScale(frame, withFloor: withFloor);
+/// `s = min(frameW/375, frameH/812)` → `Size(375·s, 812·s)`. Luôn nằm gọn trong [frame].
+Size resolveRateSize(Size frame) {
+  final s = resolveScale(frame);
   return Size(ScreenLayoutConstants.designWidth * s, ScreenLayoutConstants.designHeight * s);
 }
 
-/// Hệ số scale đều theo rate 375x812, ưu tiên chiều cao và chặn theo chiều rộng: `s = min(W/375, H/812)`.
-/// [withFloor]: chặn dưới 0.85, chỉ dùng cho khung ngang (split-screen rất thấp). Màn dọc KHÔNG chặn,
-/// nếu chặn thì màn thấp (vd Fold8 màn ngoài) sẽ có view cao hơn màn → tràn dọc.
-double resolveScale(Size size, {bool withFloor = false}) {
-  final s = min(size.width / ScreenLayoutConstants.designWidth, size.height / ScreenLayoutConstants.designHeight);
-  return withFloor ? max(ScreenLayoutConstants.minScale, s) : s;
+/// Hệ số scale đều theo rate 375x812: tính theo chiều cao, nếu tràn rộng thì tính theo chiều rộng
+/// → `s = min(W/375, H/812)`. Không chặn dưới: chặn dưới sẽ làm view cao hơn khung → tràn dọc.
+double resolveScale(Size size) {
+  return min(size.width / ScreenLayoutConstants.designWidth, size.height / ScreenLayoutConstants.designHeight);
 }
 
 /// Hệ số scale của route wide (full màn): `s = min(W/812, H/667)`.
@@ -417,8 +414,8 @@ ScreenLayout resolveScreenLayout(
           mode: ScreenLayoutMode.expandedLandscape,
           screenSize: size,
           frameSize: frame,
-          bodySize: resolveRateSize(frame, withFloor: true),
-          scaleOverride: resolveScale(frame, withFloor: true),
+          bodySize: resolveRateSize(frame),
+          scaleOverride: resolveScale(frame),
           isMobile: isMobile,
           isFullBleed: false,
         );
@@ -502,8 +499,8 @@ ScreenLayout resolveScreenLayout(
         mode: mode,
         screenSize: size,
         frameSize: frame,
-        bodySize: resolveRateSize(frame, withFloor: true),
-        scaleOverride: resolveScale(frame, withFloor: true),
+        bodySize: resolveRateSize(frame),
+        scaleOverride: resolveScale(frame),
         isMobile: isMobile,
         isFullBleed: false,
       );

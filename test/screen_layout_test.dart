@@ -32,13 +32,12 @@ void main() {
   });
 
   group('scale s va bodyW', () {
-    test('s = max(0.85, min(W/375, H/812))', () {
+    test('s = min(W/375, H/812)', () {
       expect(resolveScale(phone), closeTo(393 / 375, 1e-9));
       expect(resolveScale(foldCover), closeTo(344 / 375, 1e-9));
       expect(resolveScale(foldOpenPortrait), closeTo(930 / 812, 1e-9));
       expect(resolveScale(foldOpenLandscape), closeTo(770 / 812, 1e-9));
       expect(resolveScale(tabletLandscape), closeTo(800 / 812, 1e-9));
-      expect(resolveScale(splitScreen, withFloor: true), 0.85);
       expect(resolveScale(splitScreen), closeTo(400 / 812, 1e-9));
     });
 
@@ -128,8 +127,9 @@ void main() {
 
       final sp = android(splitScreen);
       expect(sp.frameSize, const Size(300, 400));
-      expect(sp.scaleOverride, 0.85);
-      expect(sp.bodySize, const Size(375 * 0.85, 812 * 0.85));
+      expect(sp.scaleOverride, closeTo(400 / 812, 1e-9));
+      expect(sp.bodySize.height, closeTo(400, 1e-9));
+      expect(sp.bodySize.width, closeTo(375 * 400 / 812, 1e-9));
     });
 
     test('route wide: bo khung, full man', () {
