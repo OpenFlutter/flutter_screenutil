@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 import 'dart:math' show min;
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kDebugMode;
 
 import 'package:flutter/widgets.dart';
 
@@ -179,13 +178,13 @@ class _ScreenUtilInitState extends State<ScreenUtilInit> with WidgetsBindingObse
     el.visitChildren(_updateTree);
   }
 
-  void _revalidate({void Function()? callback, bool force = false}) {
+  void _revalidate({void Function()? callback}) {
     final oldData = _mediaQueryData;
     final newData = _newData();
 
     if (newData == null) return;
 
-    if (force || oldData == null || _scaleOverride != _pendingScale || widget.rebuildFactor(oldData, newData)) {
+    if (oldData == null || _scaleOverride != _pendingScale || widget.rebuildFactor(oldData, newData)) {
       setState(() {
         _mediaQueryData = newData;
         _scaleOverride = _pendingScale;
@@ -397,8 +396,10 @@ ScreenLayout resolveScreenLayout(
   bool? isIOS,
   Size? displaySize,
 }) {
-  final onIOS = isIOS ?? Platform.isIOS;
+  final onIOS = isIOS ?? defaultTargetPlatform == TargetPlatform.iOS;
   final isLandscape = size.width > size.height;
+  // Ngưỡng cũ (530 dọc / 600 ngang) chỉ dùng cho textScaler, cố ý KHÁC ngưỡng mode (480):
+  // đổi sẽ đổi cỡ chữ hệ thống trên máy có cạnh ngắn 480–600dp.
   final isMobile = !((!isLandscape && size.width >= 530) || (isLandscape && size.height >= 600));
 
   if (onIOS) {
@@ -577,7 +578,7 @@ void _debugLogLayout(ScreenLayout l) {
   }
   final orientation = l.screenSize.width > l.screenSize.height ? 'NGANG' : 'DỌC';
   final msg = '[ScreenLayout] $device | $orientation | mode=${l.mode.name}'
-      ' | platform=${Platform.operatingSystem} | foldable=${ScreenUtil.isFoldableDevice}'
+      ' | platform=${defaultTargetPlatform.name} | foldable=${ScreenUtil.isFoldableDevice}'
       ' | screen=${f(l.screenSize)} | frame=${f(l.frameSize)} | view=${f(l.bodySize)}'
       ' | s=${l.scaleOverride?.toStringAsFixed(3) ?? 'logic cũ'}'
       ' | khung=${l.isFramed} | wide=${l.isFullBleed} | appXoay90=${ScreenUtil.rotatedLayout.value}';

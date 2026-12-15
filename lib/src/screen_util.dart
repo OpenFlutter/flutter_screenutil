@@ -10,7 +10,7 @@ import 'dart:ui' as ui show FlutterView;
 
 import 'package:flutter/widgets.dart';
 
-import '../flutter_screenutil.dart';
+import 'screenutil_init.dart' show getSizeApp;
 
 typedef FontSizeResolver = double Function(num fontSize, ScreenUtil instance);
 
@@ -50,6 +50,10 @@ class ScreenUtil {
   /// Đăng ký callback chạy khi hệ số scale đổi, chạy trong [configure] TRƯỚC khi rebuild cây.
   /// Lần configure đầu tiên luôn chạy. Nếu đã configure rồi, callback được gọi ngay một lần.
   /// Thứ tự gọi = thứ tự đăng ký.
+  ///
+  /// Listener chạy TRONG `build` của ScreenUtilInit: chỉ được gán giá trị (vd cập nhật cache scale),
+  /// KHÔNG được setState / markNeedsBuild / đổi ValueNotifier. Lỗi trong listener được báo qua
+  /// [FlutterError.reportError] và không chặn các listener còn lại.
   static void addScaleListener(VoidCallback listener) {
     _scaleListeners.add(listener);
     if (_hasConfigured) listener();
@@ -193,7 +197,11 @@ class ScreenUtil {
     _lastScaleKey = key;
     if (changed) {
       for (final l in List<VoidCallback>.of(_scaleListeners)) {
-        l();
+        try {
+          l();
+        } catch (e, st) {
+          FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'flutter_screenutil'));
+        }
       }
     }
   }
